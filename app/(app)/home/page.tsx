@@ -4,33 +4,64 @@ import { useEffect, useState, useCallback } from 'react'
 import Link from 'next/link'
 import {
   Flame, BookOpen, MessageCircle, Zap,
-  TrendingUp, RotateCcw, ChevronRight, Plus, Loader2
+  TrendingUp, RotateCcw, ChevronRight, Plus, Loader2,
+  Newspaper, Sparkles, ArrowRight
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Progress } from '@/components/ui/progress'
 import { Badge } from '@/components/ui/badge'
 import { TrackMini } from '@/components/tracks/track-card'
+import { ArticleCard } from '@/components/news/article-card'
 import type { LearningTrack, QueueItem, UserStats } from '@/types'
+
+interface Article {
+  id: string
+  title: string
+  source: string
+  url: string
+  summary: string
+  topic_tags: string[]
+  key_takeaways: string[]
+  published_at: string
+  scraped_at: string
+  relevance: number
+}
+
+interface Suggestion {
+  title: string
+  description: string
+  track_id?: string | null
+  track_title?: string
+  icon?: string
+  reason?: string
+}
 
 export default function HomePage() {
   const [stats, setStats] = useState<UserStats | null>(null)
   const [tracks, setTracks] = useState<LearningTrack[]>([])
   const [queue, setQueue] = useState<QueueItem[]>([])
+  const [articles, setArticles] = useState<Article[]>([])
+  const [suggestions, setSuggestions] = useState<{
+    topic_suggestions: Suggestion[]
+    track_suggestions: Suggestion[]
+  } | null>(null)
   const [loading, setLoading] = useState(true)
   const [activeTrackId, setActiveTrackId] = useState<string | null>(null)
 
   const loadData = useCallback(async () => {
     setLoading(true)
     try {
-      const [statsRes, tracksRes, queueRes] = await Promise.all([
+      const [statsRes, tracksRes, queueRes, articlesRes] = await Promise.all([
         fetch('/api/stats').then(r => r.json()),
         fetch('/api/tracks').then(r => r.json()),
-        fetch('/api/queue?limit=5').then(r => r.json())
+        fetch('/api/queue?limit=5').then(r => r.json()),
+        fetch('/api/articles?limit=3').then(r => r.json())
       ])
       setStats(statsRes)
       setTracks(Array.isArray(tracksRes) ? tracksRes : [])
       setQueue(Array.isArray(queueRes) ? queueRes : [])
+      setArticles(Array.isArray(articlesRes) ? articlesRes : [])
     } catch (err) {
       console.error('Failed to load home data:', err)
     } finally {
@@ -38,11 +69,31 @@ export default function HomePage() {
     }
   }, [])
 
+  // Load suggestions lazily after initial paint
+  const loadSuggestions = useCallback(async () => {
+    try {
+      const res = await fetch('/api/suggestions')
+      if (res.ok) setSuggestions(await res.json())
+    } catch {
+      // Non-critical
+    }
+  }, [])
+
   useEffect(() => {
     loadData()
   }, [loadData])
 
+  useEffect(() => {
+    if (!loading && tracks.length > 0) {
+      loadSuggestions()
+    }
+  }, [loading, tracks.length, loadSuggestions])
+
   const activeTrack = tracks.find(t => t.id === activeTrackId) ?? tracks[0]
+  const trackOptions = tracks.map(t => ({ id: t.id, title: t.title, icon: t.icon }))
+  const hasSuggestions =
+    (suggestions?.topic_suggestions?.length ?? 0) > 0 ||
+    (suggestions?.track_suggestions?.length ?? 0) > 0
 
   if (loading) {
     return (
@@ -59,7 +110,9 @@ export default function HomePage() {
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-xl font-bold text-zinc-100">Today</h1>
-            <p className="text-sm text-zinc-500">{new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</p>
+            <p className="text-sm text-zinc-500">
+              {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
+            </p>
           </div>
           {stats && stats.streak_count > 0 && (
             <div className="flex items-center gap-1.5 bg-amber-950/50 border border-amber-800/50 rounded-xl px-3 py-1.5">
@@ -101,7 +154,7 @@ export default function HomePage() {
                 <TrackMini
                   key={track.id}
                   track={track}
-                  isActive={track.id === (activeTrack?.id)}
+                  isActive={track.id === activeTrack?.id}
                   onClick={() => setActiveTrackId(track.id)}
                 />
               ))}
@@ -164,6 +217,65 @@ export default function HomePage() {
                     <span className="text-xs text-zinc-600 flex-none">#{i + 1}</span>
                   </div>
                 </Link>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* AI Suggestions */}
+        {hasSuggestions && (
+          <div>
+            <div className="flex items-center gap-2 mb-3">
+              <Sparkles className="w-3.5 h-3.5 text-violet-400" />
+              <h2 className="text-sm font-semibold text-zinc-400 uppercase tracking-wider">Suggested for You</h2>
+            </div>
+            <div className="space-y-2">
+              {suggestions?.topic_suggestions?.slice(0, 2).map((s, i) => (
+                <div key={i} className="bg-zinc-900 border border-zinc-800 rounded-xl p-3">
+                  <p className="text-sm font-medium text-zinc-100">{s.title}</p>
+                  <p className="text-xs text-zinc-500 mt-0.5 leading-relaxed">{s.description}</p>
+                  {s.track_title && (
+                    <p className="text-[10px] text-violet-400 mt-1.5">→ {s.track_title}</p>
+                  )}
+                </div>
+              ))}
+              {suggestions?.track_suggestions?.slice(0, 1).map((s, i) => (
+                <Link key={i} href={`/tracks/new`}>
+                  <div className="bg-violet-950/30 border border-violet-800/40 rounded-xl p-3 hover:border-violet-700/60 transition-colors">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <span className="text-lg">{s.icon ?? '📚'}</span>
+                        <p className="text-sm font-medium text-zinc-100">{s.title}</p>
+                      </div>
+                      <ArrowRight className="w-4 h-4 text-violet-400" />
+                    </div>
+                    <p className="text-xs text-zinc-500 mt-1 leading-relaxed">{s.reason}</p>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Recent News */}
+        {articles.length > 0 && (
+          <div>
+            <div className="flex items-center justify-between mb-3">
+              <div className="flex items-center gap-2">
+                <Newspaper className="w-3.5 h-3.5 text-zinc-400" />
+                <h2 className="text-sm font-semibold text-zinc-400 uppercase tracking-wider">In the News</h2>
+              </div>
+              <Link href="/news" className="text-xs text-violet-400 hover:text-violet-300">
+                See all
+              </Link>
+            </div>
+            <div className="space-y-2">
+              {articles.slice(0, 2).map(article => (
+                <ArticleCard
+                  key={article.id}
+                  article={article}
+                  tracks={trackOptions}
+                />
               ))}
             </div>
           </div>
