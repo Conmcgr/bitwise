@@ -1,0 +1,37 @@
+{
+  "name": "Bitwise — Personal Learning Platform",
+  "short_name": "Bitwise",
+  "description": "AI-powered personal tutor for busy learners",
+  "start_url": "/home",
+  "display": "standalone",
+  "background_color": "#09090b",
+  "theme_color": "#09090b",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable any"
+    }
+  ],
+  "categories": ["education", "productivity"],
+  "shortcuts": [
+    {
+      "name": "Learn Now",
+      "url": "/learn",
+      "description": "Start a learning session"
+    },
+    {
+      "name": "Chat Tutor",
+      "url": "/chat",
+      "description": "Open the AI tutor"
+    }
+  ]
+}
