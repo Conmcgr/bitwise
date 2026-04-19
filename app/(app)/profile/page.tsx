@@ -2,35 +2,98 @@
 
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Flame, BookOpen, Trophy, Clock, Loader2, LogOut } from 'lucide-react'
+import { Flame, BookOpen, Trophy, Clock, Loader2, LogOut, Bell, BellOff } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { Progress } from '@/components/ui/progress'
 import { Button } from '@/components/ui/button'
+import { MasteryMap } from '@/components/profile/mastery-map'
 import type { UserStats } from '@/types'
+
+interface TrackMastery {
+  id: string
+  title: string
+  icon: string
+  topics: Array<{
+    id: string
+    title: string
+    total: number
+    mastered: number
+    attempted: number
+    mastery_pct: number
+  }>
+}
 
 export default function ProfilePage() {
   const [stats, setStats] = useState<UserStats | null>(null)
+  const [masteryTracks, setMasteryTracks] = useState<TrackMastery[]>([])
   const [loading, setLoading] = useState(true)
   const [userEmail, setUserEmail] = useState('')
+  const [pushSupported, setPushSupported] = useState(false)
+  const [pushEnabled, setPushEnabled] = useState(false)
+  const [pushLoading, setPushLoading] = useState(false)
   const router = useRouter()
   const supabase = createClient()
 
   useEffect(() => {
     async function load() {
-      const [statsRes, { data: { user } }] = await Promise.all([
+      const [statsRes, masteryRes, { data: { user } }] = await Promise.all([
         fetch('/api/stats').then(r => r.json()),
+        fetch('/api/stats/mastery').then(r => r.json()),
         supabase.auth.getUser()
       ])
       setStats(statsRes)
+      setMasteryTracks(Array.isArray(masteryRes) ? masteryRes : [])
       setUserEmail(user?.email ?? '')
       setLoading(false)
     }
     load()
+
+    // Check push support
+    if ('serviceWorker' in navigator && 'PushManager' in window) {
+      setPushSupported(true)
+      navigator.serviceWorker.ready.then(async reg => {
+        const sub = await reg.pushManager.getSubscription()
+        setPushEnabled(!!sub)
+      })
+    }
   }, [])
 
   async function handleSignOut() {
     await supabase.auth.signOut()
     router.push('/login')
+  }
+
+  async function togglePush() {
+    if (pushLoading) return
+    setPushLoading(true)
+    try {
+      const reg = await navigator.serviceWorker.ready
+      if (pushEnabled) {
+        const sub = await reg.pushManager.getSubscription()
+        if (sub) {
+          await sub.unsubscribe()
+          await fetch('/api/push/subscribe', { method: 'DELETE' })
+        }
+        setPushEnabled(false)
+      } else {
+        const keyRes = await fetch('/api/push/subscribe')
+        const { publicKey } = await keyRes.json()
+        const sub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: publicKey
+        })
+        await fetch('/api/push/subscribe', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ subscription: sub })
+        })
+        setPushEnabled(true)
+      }
+    } catch (err) {
+      console.error('Push toggle failed:', err)
+    } finally {
+      setPushLoading(false)
+    }
   }
 
   if (loading) {
@@ -120,6 +183,39 @@ export default function ProfilePage() {
               </div>
             )}
           </>
+        )}
+
+        {/* Mastery Map */}
+        {masteryTracks.length > 0 && (
+          <MasteryMap tracks={masteryTracks} />
+        )}
+
+        {/* Push notifications */}
+        {pushSupported && (
+          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 flex items-center justify-between">
+            <div>
+              <p className="text-sm font-medium text-zinc-200">Weekly summaries</p>
+              <p className="text-xs text-zinc-500 mt-0.5">Get a push notification with your weekly stats</p>
+            </div>
+            <button
+              onClick={togglePush}
+              disabled={pushLoading}
+              className={`flex items-center gap-1.5 h-9 px-3 rounded-xl text-xs font-medium transition-colors ${
+                pushEnabled
+                  ? 'bg-violet-600 text-white hover:bg-violet-700'
+                  : 'bg-zinc-800 text-zinc-400 hover:bg-zinc-700 hover:text-zinc-200'
+              } disabled:opacity-50`}
+            >
+              {pushLoading ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : pushEnabled ? (
+                <Bell className="w-3.5 h-3.5" />
+              ) : (
+                <BellOff className="w-3.5 h-3.5" />
+              )}
+              {pushEnabled ? 'On' : 'Off'}
+            </button>
+          </div>
         )}
 
         {/* Sign out */}

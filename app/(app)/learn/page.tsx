@@ -7,7 +7,10 @@ import Link from 'next/link'
 import { Flashcard } from '@/components/learning/flashcard'
 import { QuizCard } from '@/components/learning/quiz-card'
 import { Explainer } from '@/components/learning/explainer'
+import { ArticleSummary } from '@/components/learning/article-summary'
+import { Exercise } from '@/components/learning/exercise'
 import { Button } from '@/components/ui/button'
+import { cacheQueue, getCachedQueue } from '@/lib/offline-queue'
 import type { QueueItem } from '@/types'
 import type { UIRating } from '@/lib/sm2'
 
@@ -33,8 +36,16 @@ function LearnContent() {
       const params = new URLSearchParams({ limit: '30' })
       if (trackId) params.set('track_id', trackId)
 
-      const data: QueueItem[] = await fetch(`/api/queue?${params}`).then(r => r.json())
-      let items = Array.isArray(data) ? data : []
+      let items: QueueItem[] = []
+      try {
+        const data: QueueItem[] = await fetch(`/api/queue?${params}`).then(r => r.json())
+        items = Array.isArray(data) ? data : []
+        // Cache for offline use
+        if (items.length > 0) cacheQueue(items)
+      } catch {
+        // Offline — use cached queue
+        items = getCachedQueue()
+      }
 
       // Filter by type if requested
       if (typeFilter) {
@@ -51,6 +62,11 @@ function LearnContent() {
       }
 
       setQueue(items)
+
+      // Trigger background refill if queue is running low
+      if (items.length < 10) {
+        fetch('/api/queue/refill', { method: 'POST' }).catch(() => {})
+      }
     } catch (err) {
       console.error('Failed to load queue:', err)
     } finally {
@@ -204,6 +220,22 @@ function LearnContent() {
             item={currentItem}
             onComplete={handleExplainerComplete}
             onRegenerate={handleRegenerate}
+            queuePosition={queuePosition}
+          />
+        )}
+        {currentItem.type === 'article_summary' && (
+          <ArticleSummary
+            key={currentItem.id}
+            item={currentItem}
+            onComplete={handleExplainerComplete}
+            queuePosition={queuePosition}
+          />
+        )}
+        {currentItem.type === 'exercise' && (
+          <Exercise
+            key={currentItem.id}
+            item={currentItem}
+            onComplete={handleExplainerComplete}
             queuePosition={queuePosition}
           />
         )}

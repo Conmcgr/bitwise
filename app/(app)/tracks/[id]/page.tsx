@@ -3,7 +3,7 @@
 import { useEffect, useState, use } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ArrowLeft, BookOpen, Play, Pause, Loader2, Sparkles, ChevronRight } from 'lucide-react'
+import { ArrowLeft, BookOpen, Play, Pause, Loader2, Sparkles, ChevronRight, Share2, Check } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import { Badge } from '@/components/ui/badge'
@@ -19,6 +19,9 @@ export default function TrackDetailPage({ params }: { params: Promise<{ id: stri
   const [track, setTrack] = useState<TrackDetailData | null>(null)
   const [loading, setLoading] = useState(true)
   const [generating, setGenerating] = useState(false)
+  const [shareUrl, setShareUrl] = useState<string | null>(null)
+  const [sharing, setSharing] = useState(false)
+  const [shareCopied, setShareCopied] = useState(false)
 
   useEffect(() => {
     fetch(`/api/tracks/${id}`)
@@ -40,6 +43,28 @@ export default function TrackDetailPage({ params }: { params: Promise<{ id: stri
     })
     if (res.ok) {
       setTrack(t => t ? { ...t, status: newStatus } : t)
+    }
+  }
+
+  async function handleShare() {
+    if (sharing) return
+    setSharing(true)
+    try {
+      const res = await fetch(`/api/tracks/${id}/share`, { method: 'POST' })
+      if (res.ok) {
+        const { token } = await res.json()
+        const url = `${window.location.origin}/shared/${token}`
+        setShareUrl(url)
+        if (navigator.share) {
+          await navigator.share({ title: track?.title, url })
+        } else {
+          await navigator.clipboard.writeText(url)
+          setShareCopied(true)
+          setTimeout(() => setShareCopied(false), 2000)
+        }
+      }
+    } finally {
+      setSharing(false)
     }
   }
 
@@ -142,7 +167,26 @@ export default function TrackDetailPage({ params }: { params: Promise<{ id: stri
               : <Play className="w-4 h-4" />
             }
           </Button>
+          <Button
+            variant="secondary"
+            size="icon"
+            onClick={handleShare}
+            disabled={sharing}
+            className="flex-none w-12 h-12"
+            title={shareUrl ? (shareCopied ? 'Copied!' : 'Share link') : 'Share curriculum'}
+          >
+            {sharing ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : shareCopied ? (
+              <Check className="w-4 h-4 text-emerald-400" />
+            ) : (
+              <Share2 className="w-4 h-4" />
+            )}
+          </Button>
         </div>
+        {shareCopied && (
+          <p className="text-xs text-emerald-400 text-center">Share link copied to clipboard!</p>
+        )}
 
         {/* Topics */}
         <div>

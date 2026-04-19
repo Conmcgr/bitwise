@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { ExternalLink, BookOpen, ChevronDown, ChevronUp, Loader2, Check } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { TTSButton } from '@/components/ui/tts-button'
 import { formatRelativeTime } from '@/lib/utils'
 
 interface Article {
@@ -115,7 +116,7 @@ export function ArticleCard({ article, tracks, defaultExpanded = false }: Articl
           )}
 
           {/* Actions */}
-          <div className="flex gap-2 pt-1">
+          <div className="flex gap-2 pt-1 flex-wrap">
             <a
               href={article.url}
               target="_blank"
@@ -125,6 +126,9 @@ export function ArticleCard({ article, tracks, defaultExpanded = false }: Articl
               <ExternalLink className="w-3.5 h-3.5" />
               Read original
             </a>
+            <TTSButton
+              text={`${article.title}. ${article.summary}. ${(article.key_takeaways ?? []).join('. ')}`}
+            />
 
             {tracks.length > 0 && (
               <div className="flex-1 flex gap-2">

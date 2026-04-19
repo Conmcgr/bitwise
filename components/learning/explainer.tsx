@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Minus, Plus, ChevronRight, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import { TTSButton } from '@/components/ui/tts-button'
 import type { ContentItem, ExplainerContent } from '@/types'
 
 interface ExplainerProps {
@@ -48,9 +49,12 @@ export function Explainer({ item, onComplete, onRegenerate, queuePosition }: Exp
       <div className="flex-1 overflow-y-auto space-y-4 pr-1">
         {/* Title + Takeaway */}
         <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5">
-          <h2 className="text-xl font-bold text-zinc-100 mb-3 leading-tight">
-            {content.title}
-          </h2>
+          <div className="flex items-start justify-between gap-2 mb-3">
+            <h2 className="text-xl font-bold text-zinc-100 leading-tight flex-1">
+              {content.title}
+            </h2>
+            <TTSButton text={`${content.title}. ${content.key_takeaway}. ${content.body}`} />
+          </div>
           <div className="bg-violet-950/50 border border-violet-800/50 rounded-xl p-3">
             <p className="text-xs font-medium text-violet-400 uppercase tracking-wider mb-1">
               Key Takeaway

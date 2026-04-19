@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from 'next'
 import './globals.css'
+import { SWProvider } from '@/components/providers/sw-provider'
+import { OfflineIndicator } from '@/components/ui/offline-indicator'
 
 export const metadata: Metadata = {
   title: 'Bitwise — Personal Learning Platform',
@@ -30,7 +32,11 @@ export default function RootLayout({
       <head>
         <link rel="apple-touch-icon" href="/icons/icon-192.png" />
       </head>
-      <body className="h-full">{children}</body>
+      <body className="h-full">
+        <SWProvider />
+        <OfflineIndicator />
+        {children}
+      </body>
     </html>
   )
 }
