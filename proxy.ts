@@ -38,7 +38,11 @@ export async function proxy(request: NextRequest) {
     request.nextUrl.pathname.startsWith('/login') ||
     request.nextUrl.pathname.startsWith('/signup')
   const isApiRoute = request.nextUrl.pathname.startsWith('/api')
-  const isPublicRoute = isAuthRoute || request.nextUrl.pathname === '/'
+  const isPublicRoute =
+    isAuthRoute ||
+    request.nextUrl.pathname === '/' ||
+    request.nextUrl.pathname === '/offline' ||
+    request.nextUrl.pathname.startsWith('/shared/')
 
   if (!user && !isPublicRoute && !isApiRoute) {
     const url = request.nextUrl.clone()

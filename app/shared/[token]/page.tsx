@@ -1,31 +1,7 @@
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import { BookOpen, Users } from 'lucide-react'
-
-interface SharedData {
-  track: {
-    id: string
-    title: string
-    description: string
-    icon: string
-    config: { difficulty?: string }
-  }
-  topics: Array<{ id: string; title: string; description: string; order_index: number }>
-  token: string
-}
-
-async function getSharedTrack(token: string): Promise<SharedData | null> {
-  try {
-    const res = await fetch(
-      `${process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000'}/api/shared/${token}`,
-      { cache: 'no-store' }
-    )
-    if (!res.ok) return null
-    return res.json()
-  } catch {
-    return null
-  }
-}
+import { createClient } from '@/lib/supabase/server'
 
 export default async function SharedTrackPage({
   params
@@ -33,10 +9,38 @@ export default async function SharedTrackPage({
   params: Promise<{ token: string }>
 }) {
   const { token } = await params
-  const data = await getSharedTrack(token)
-  if (!data) notFound()
+  const supabase = await createClient()
 
-  const { track, topics } = data
+  const { data: share } = await supabase
+    .from('shared_tracks')
+    .select('track_id, view_count')
+    .eq('token', token)
+    .single()
+
+  if (!share) notFound()
+
+  // Increment view count (fire-and-forget)
+  supabase
+    .from('shared_tracks')
+    .update({ view_count: share.view_count + 1 })
+    .eq('token', token)
+    .then(() => {})
+
+  const { data: track } = await supabase
+    .from('learning_tracks')
+    .select('id, title, description, icon, config')
+    .eq('id', share.track_id)
+    .single()
+
+  if (!track) notFound()
+
+  const { data: topics } = await supabase
+    .from('topics')
+    .select('id, title, description, order_index')
+    .eq('track_id', share.track_id)
+    .order('order_index', { ascending: true })
+
+  const topicList = topics ?? []
 
   return (
     <div className="min-h-screen bg-zinc-950 px-4 py-8">
@@ -55,13 +59,15 @@ export default async function SharedTrackPage({
             <span className="text-3xl">{track.icon}</span>
             <div>
               <h1 className="text-xl font-bold text-zinc-100">{track.title}</h1>
-              <span className="text-xs text-zinc-500 capitalize">{track.config?.difficulty ?? 'beginner'} level</span>
+              <span className="text-xs text-zinc-500 capitalize">
+                {(track.config as { difficulty?: string })?.difficulty ?? 'beginner'} level
+              </span>
             </div>
           </div>
           <p className="text-sm text-zinc-400 leading-relaxed">{track.description}</p>
           <div className="flex items-center gap-1.5 mt-3 text-xs text-zinc-600">
             <Users className="w-3.5 h-3.5" />
-            <span>Shared curriculum · {topics.length} topics</span>
+            <span>Shared curriculum · {topicList.length} topics</span>
           </div>
         </div>
 
@@ -71,7 +77,7 @@ export default async function SharedTrackPage({
             Curriculum
           </h2>
           <div className="space-y-2">
-            {topics.map((topic, i) => (
+            {topicList.map((topic, i) => (
               <div
                 key={topic.id}
                 className="flex items-start gap-3 bg-zinc-900 border border-zinc-800 rounded-xl p-3.5"
