@@ -30,23 +30,7 @@ create policy "Track owners manage shares" on public.shared_tracks
 -- Anyone can read shared tracks (for the public share page)
 create policy "Anyone can view shares" on public.shared_tracks
   for select using (true);
--- Anyone can read the underlying track (for import preview)
-create policy "Anyone can view shared track data" on public.learning_tracks
-  for select using (
-    exists (
-      select 1 from public.shared_tracks st where st.track_id = learning_tracks.id
-    )
-    or user_id = auth.uid()
-  );
-create policy "Anyone can view shared topics" on public.topics
-  for select using (
-    exists (
-      select 1 from public.shared_tracks st
-      join public.learning_tracks lt on lt.id = st.track_id
-      where lt.id = topics.track_id
-    )
-    or exists (
-      select 1 from public.learning_tracks lt
-      where lt.id = topics.track_id and lt.user_id = auth.uid()
-    )
-  );
+-- Note: shared track/topic reads are handled via the service role in the API,
+-- so no additional RLS policies on learning_tracks or topics are needed here.
+-- Adding cross-table policies between shared_tracks <-> learning_tracks causes
+-- infinite recursion in Postgres RLS.

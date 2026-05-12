@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import { BookOpen, Users } from 'lucide-react'
-import { createClient } from '@/lib/supabase/server'
+import { createServiceClient } from '@/lib/supabase/server'
 
 export default async function SharedTrackPage({
   params
@@ -9,7 +9,7 @@ export default async function SharedTrackPage({
   params: Promise<{ token: string }>
 }) {
   const { token } = await params
-  const supabase = await createClient()
+  const supabase = await createServiceClient()
 
   const { data: share } = await supabase
     .from('shared_tracks')
