@@ -3,7 +3,7 @@
 import { useEffect, useState, use } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ArrowLeft, BookOpen, Play, Pause, Loader2, Sparkles, ChevronRight, Share2, Check } from 'lucide-react'
+import { ArrowLeft, BookOpen, Play, Pause, Loader2, Sparkles, ChevronRight, Share2, Check, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import { Badge } from '@/components/ui/badge'
@@ -22,6 +22,8 @@ export default function TrackDetailPage({ params }: { params: Promise<{ id: stri
   const [shareUrl, setShareUrl] = useState<string | null>(null)
   const [sharing, setSharing] = useState(false)
   const [shareCopied, setShareCopied] = useState(false)
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [deleting, setDeleting] = useState(false)
 
   useEffect(() => {
     fetch(`/api/tracks/${id}`)
@@ -65,6 +67,22 @@ export default function TrackDetailPage({ params }: { params: Promise<{ id: stri
       }
     } finally {
       setSharing(false)
+    }
+  }
+
+  async function handleDelete() {
+    if (!confirmDelete) {
+      setConfirmDelete(true)
+      setTimeout(() => setConfirmDelete(false), 4000)
+      return
+    }
+    setDeleting(true)
+    const res = await fetch(`/api/tracks/${id}`, { method: 'DELETE' })
+    if (res.ok) {
+      router.push('/tracks')
+    } else {
+      setDeleting(false)
+      setConfirmDelete(false)
     }
   }
 
@@ -250,6 +268,23 @@ export default function TrackDetailPage({ params }: { params: Promise<{ id: stri
             </div>
           )}
         </div>
+        {/* Delete */}
+        <button
+          onClick={handleDelete}
+          disabled={deleting}
+          className={`w-full flex items-center justify-center gap-2 h-11 rounded-xl border text-sm font-medium transition-colors ${
+            confirmDelete
+              ? 'border-red-600 bg-red-950/40 text-red-400 hover:bg-red-950/60'
+              : 'border-zinc-800 text-zinc-600 hover:border-zinc-700 hover:text-zinc-400'
+          } disabled:opacity-50`}
+        >
+          {deleting ? (
+            <Loader2 className="w-4 h-4 animate-spin" />
+          ) : (
+            <Trash2 className="w-4 h-4" />
+          )}
+          {confirmDelete ? 'Tap again to confirm delete' : 'Delete track'}
+        </button>
       </div>
     </div>
   )
